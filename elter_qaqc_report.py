@@ -1,10 +1,12 @@
 from __future__ import annotations
 from pathlib import Path
 from datetime import datetime
+import pandas as pd
  
  
 def build_report(
     info: dict,
+    meta: dict,   
     df_station,
     df_method,
     df_data,
@@ -42,19 +44,33 @@ def build_report(
     meta_ok = method_ok and station_ok
     meta_status_color = "0,200,0" if meta_ok else "255,155,0"
     meta_status_text = "Yes" if meta_ok else "?"
+
+    temporal_coverages = meta.get("temporalCoverages", [])
+    startDate = temporal_coverages[0].get("startDate") if temporal_coverages else "n/a"
+    endDate = temporal_coverages[0].get("endDate") if temporal_coverages else "n/a"
  
     # take it from summary-DataFrame
     res_rows = ""
     for var_name, row in temporal_summary.iterrows():
         res_rows += (
-            f"| <span style=\"color: rgb(0,0,0);\">`{var_name}`</span> | {row.get('Resolution', '?')} | "
+            f"| <span style=\"color: rgb(0,0,0);\">`{var_name}`</span> | "
+            f"{row.get('From', '?')} | {row.get('To', '?')} | "
+            f"{row.get('Resolution', '?')} | "
             f"<span style=\"color: rgb(0,200,0);\">`{row.get('Regularity', '?')}`</span> |\n"
         )
  
     from_dates = temporal_summary["From"].tolist() if "From" in temporal_summary.columns else []
     to_dates = temporal_summary["To"].tolist() if "To" in temporal_summary.columns else []
-    from_overall = min(from_dates) if from_dates else "?"
-    to_overall = max(to_dates) if to_dates else "?"
+    def parse_date_safe(d):
+    return pd.to_datetime(d, errors="coerce")
+
+    from_parsed = [parse_date_safe(d) for d in from_dates]
+    to_parsed   = [parse_date_safe(d) for d in to_dates]
+    from_valid = [d for d in from_parsed if pd.notna(d)]
+    to_valid   = [d for d in to_parsed if pd.notna(d)]
+
+    from_overall = min(from_valid).strftime('%Y-%m-%d') if from_valid else "n/a"
+    to_overall   = max(to_valid).strftime('%Y-%m-%d') if to_valid else "n/a"
  
     n_variables = df_data[variable_col].nunique() if variable_col in df_data.columns else n_cols
  
@@ -110,8 +126,9 @@ The QA & QC aimed to verify dataset integrity, completeness, schema compliance, 
 - **Number of files submitted:** {n_files} 
  
 - **File format:** <span style="color: rgb(0,200,0);">*format*</span>
+- **File Packaging:** <span style="color: rgb(0,200,0);">*format*</span> (zip, tar, unpackaged) 
 - **Separated files per type (e.g. DATA, METHOD, STATION):** <span style="color: rgb(0,200,0);">Yes</span>
-- **Dataset name**:
+- **Dataset title**:
     - `{so_code}`
         - {info.get('Title', '?')}
             
@@ -132,15 +149,17 @@ The QA & QC aimed to verify dataset integrity, completeness, schema compliance, 
     - `{so_code}`: {n_cols}
     
 - **Temporal coverage:** 
-    - `{so_code}`: {from_overall} to {to_overall}
-    
+| SO Code | DAR | "raportti" | Data | Match |
+|:----------:|:-------:|:-------:|:----------:|:----------:|
+| `{so_code}` | {startDate} to {endDate} |  | {from_overall} to {to_overall} | |    
  
 - **Temporal resolution:** 
-        - prommissed resolution (in DAR): 
+    -  reolution in DAR: 
  
- | Variable in the dataset | Average Resolution | Regularity |
-|:------------------:|:----------:|:----------:|
-{res_rows}
+ | Variable in the dataset | From | To | Average Resolution | Regularity |
+ |:------------------:|:-------:|:-------:|:----------:|:----------:|
+ {res_rows}
+ <small><i>Legend: **Regularly** = 100% of intervals match median · **Mostly regularly** = ≥99% match · **Irregularly** = <99% match</i></small>
  
 - **Information on variables correctly presented in `METHOD` and `STATION` files/sheets:** <span style="color: rgb({meta_status_color});">*{meta_status_text}*</span>
 - **Number of Standard Observations covered:** *1*
