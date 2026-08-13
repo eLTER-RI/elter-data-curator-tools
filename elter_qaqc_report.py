@@ -62,7 +62,7 @@ def build_report(
     from_dates = temporal_summary["From"].tolist() if "From" in temporal_summary.columns else []
     to_dates = temporal_summary["To"].tolist() if "To" in temporal_summary.columns else []
     def parse_date_safe(d):
-    return pd.to_datetime(d, errors="coerce")
+        return pd.to_datetime(d, errors="coerce")
 
     from_parsed = [parse_date_safe(d) for d in from_dates]
     to_parsed   = [parse_date_safe(d) for d in to_dates]
